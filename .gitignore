@@ -1,0 +1,19 @@
+# Local settings and credentials
+.env
+.env.*
+!.env.example
+application-local.*
+*.key
+*.pem
+# Java, Godot and IDE output
+target/
+.godot/
+.idea/
+.vscode/
+*.iml
+*.log
+.DS_Store
+# Private game data and API recordings
+saves/
+recordings/
+local-data/
