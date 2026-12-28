@@ -4,7 +4,9 @@
 
 > 你刚搬到浮生镇。今天有一班工资 80 元的临工，时间恰好撞上你答应陪邻居看店的下午。缺钱时，你可以借钱。可当你第二次敲响同一扇门，对方还会借给你吗？
 
-本仓库处于设计阶段。以下是待实现的产品规则、接口约定和验收目标。首个可运行版本先做文字模拟，再接 Godot。开发时从第 10 节的 M0 开始。所有金额均为游戏币，只有第 7 节的 API 费用使用人民币。
+**文字版已经可以试玩。** 在仓库根目录执行 `./play.sh`，输入「帮助」了解玩法。默认采用离线规则，云端模式需主动启用。详见[启动说明与四天试玩脚本](server/README.md)。
+
+以下是原型设计和验收目标，部分功能仍在规划中。所有金额均为游戏币，只有第 7 节的 API 费用使用人民币。
 
 **评审路线**　[怎么玩](#play) · [居民和地图](#people) · [规则](#rules) · [架构](#arch) · [存储](#data) · [模型接入](#ai) · [成本](#budget) · [协议](#wire) · [界面](#ui) · [开发计划](#plan) · [验收](#qa)
 
@@ -222,7 +224,7 @@ Godot 用 WorldStore 保存只读快照，ApiClient 处理命令，EventStream �
 
 **第一条开发任务。** 在 server 下建立不依赖 Spring 容器的 WorldEngineTest。固定 seed=42，初始化玩家 4000 分、老周 30000 分，执行借款、工作、夜间结算和还款。先断言第 4 天余额与信用，再实现引擎。这个测试可在没买 API 额度时完成。
 
-**计划中的启动方式。** M0 加入 compose.yaml 和 Maven Wrapper，M1 提供命令行入口。届时依次启动 PostgreSQL、注入配置、在 server 目录执行 `./mvnw verify` 与 `./mvnw spring-boot:run`，M4 再打开 client/project.godot。当前阶段仅提供文档和配置约定。日常 CI 禁止访问收费接口，真实联调单独手动执行。
+**计划中的启动方式。** M0 加入 compose.yaml 和 Maven Wrapper，M1 提供命令行入口。届时依次启动 PostgreSQL、注入配置、在 server 目录执行 `./mvnw verify` 与 `./mvnw spring-boot:run`，M4 再打开 client/project.godot。文字版采用本地 JSON 存档，现阶段可直接运行，数据库与图形客户端留给后续阶段。日常 CI 禁止访问收费接口，真实联调单独手动执行。
 
 <a id="qa"></a>
 ## 11　验收与复盘
