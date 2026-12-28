@@ -1,6 +1,7 @@
 package town.fusheng;
 
 import java.util.*;
+import java.util.function.Consumer;
 
 import static town.fusheng.Resident.*;
 import static town.fusheng.World.*;
@@ -8,7 +9,8 @@ import static town.fusheng.World.*;
 final class WorldEngine {
     static final List<String> PLACES = List.of("公寓", "便利店", "餐馆", "广场");
     final World w;
-    private final DecisionPort cloud;
+    final DecisionPort cloud;
+    LiveWorld live;
     private final int maxCalls;
     private final Map<Resident,Person> people;
 
@@ -88,14 +90,16 @@ final class WorldEngine {
                 money(trusted ? (w.day == 2 ? 80 : 50) : 35, trusted ? "餐馆帮厨" : "广场搬运");
                 advance();
             }
-            case "聊" -> {
+            case "聊", "聊天" -> {
                 Resident actor = Arrays.stream(Resident.values()).filter(r -> r.name.equals(arg)).findFirst()
                         .orElseThrow(() -> new IllegalArgumentException("用法：聊 老周 最近怎么样？"));
                 String text = parts.length > 2 ? parts[2] : "最近怎么样？";
                 require(text.codePointCount(0, text.length()) <= 200, "每次最多输入 200 字。");
                 require(people.get(actor).place.equals(w.place), "你们不在同一地点。");
-                talk(actor, text);
-                advance();
+                choose(actor, "玩家在和你说话", text, List.of("友好交谈", "礼貌告辞"), d -> {
+                    talk(actor, text, d);
+                    advance();
+                });
             }
             case "等待" -> {
                 w.note("在" + w.place + "歇了一会儿。");
@@ -108,11 +112,15 @@ final class WorldEngine {
     private void askLoan() {
         require(w.phase == 0 && w.place.equals("公寓"), "老周每天早晨在公寓谈借款。");
         require(w.asked != w.day, "今天已经申请过了。");
-        w.asked = w.day;
         var can = w.canBorrow();
         var actions = can ? List.of("愿意借款", "暂不借款") : List.of("提醒未结清或信用不足", "婉拒");
-        var d = w.day == 1 ? null : decide(ZHOU, "申请借款，旧账状态 " + w.loan, "", actions);
-        boolean agree = can && (d == null ? (cloud == null || w.day == 1) : d.index() == 0);
+        if (w.day == 1) resolveLoan(null);
+        else choose(ZHOU, "申请借款，旧账状态 " + w.loan, "", actions, this::resolveLoan);
+    }
+
+    private void resolveLoan(DecisionPort.Decision d) {
+        w.asked = w.day;
+        boolean agree = w.canBorrow() && (d == null ? (cloud == null || w.day == 1) : d.index() == 0);
         w.offer = agree;
         if (agree) {
             w.note("老周愿意借你 60 元，第 " + (w.day + 2) + " 天晚上到期。输入「确认借款」成交，离开本段作废。");
@@ -134,7 +142,7 @@ final class WorldEngine {
         w.note(reason + "，" + (yuan > 0 ? "+" : "") + yuan + " 元。");
     }
 
-    private void remember(Resident r, String text, boolean shareable) {
+    void remember(Resident r, String text, boolean shareable) {
         people.get(r).memories.add(new Memory("e" + ++w.eventId, w.day, text, shareable));
     }
 
@@ -147,9 +155,8 @@ final class WorldEngine {
         w.note(text.replace("玩家", "你").replace("和我", "和" + r.name) + " " + r.name + "的信任 " + before + " → " + p.trust);
     }
 
-    private void talk(Resident r, String text) {
+    private void talk(Resident r, String text, DecisionPort.Decision d) {
         var p = people.get(r);
-        var d = decide(r, "玩家在和你说话", text, List.of("友好交谈", "礼貌告辞"));
         boolean friendly = d == null ? cloud == null && p.trust >= 30 : d.index() == 0;
         String response = friendly ? r.greeting : r.busy;
         if (friendly && p.lastTalk > 0) {
@@ -174,16 +181,30 @@ final class WorldEngine {
         remember(r, "玩家说过：" + text.substring(0, text.offsetByCodePoints(0, Math.min(50, text.codePointCount(0, text.length())))), false);
     }
 
-    private DecisionPort.Decision decide(Resident actor, String situation, String text, List<String> actions) {
+    private void choose(Resident actor, String situation, String text, List<String> actions,
+                        Consumer<DecisionPort.Decision> apply) {
+        if (live == null) apply.accept(decide(actor, situation, text, actions));
+        else live.request(actor, situation, text, actions, true, apply);
+    }
+
+    DecisionPort.Observation observe(Resident actor, String situation, String text, List<String> actions, boolean publicEvent) {
         if (cloud == null || w.calls >= maxCalls) return null;
         var p = people.get(actor);
-        var memories = p.memories.reversed().stream().limit(20)
+        var memories = p.memories.reversed().stream()
+                .filter(m -> !publicEvent || m.publicEvent())
+                .limit(20)
                 .sorted(Comparator.comparing(m -> m.text().startsWith("玩家说过") || m.text().contains("聊了")))
                 .limit(5).toList();
         w.calls++;
+        return new DecisionPort.Observation(actor.name, actor.personality, p.trust,
+                w.time(), p.place, memories, situation, text, List.copyOf(actions));
+    }
+
+    private DecisionPort.Decision decide(Resident actor, String situation, String text, List<String> actions) {
+        var observation = observe(actor,situation,text,actions,false);
+        if (observation == null) return null;
         try {
-            return cloud.decide(new DecisionPort.Observation(actor.name, actor.personality, p.trust,
-                    w.time(), p.place, memories, situation, text, actions));
+            return cloud.decide(observation);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
         } catch (Exception ignored) {
@@ -193,15 +214,22 @@ final class WorldEngine {
         return null;
     }
 
-    private void advance() {
+    void advance() {
+        if (w.ended) return;
+        w.pulse = 0;
+        if (live != null) live.cancelPending();
         w.offer = false;
         if (helpDue()) {
             w.promise = Promise.MISSED;
             relate(LAN, -15, "玩家答应看店却没来。", true);
         }
         if (w.promise == Promise.OFFERED && w.day == w.helpDay && w.phase == 0) w.promise = Promise.EXPIRED;
-        for (var actor : Resident.values()) {
-            if (actor.ordinal() / 2 == w.phase) plan(actor);
+        if (live == null) {
+            for (var actor : Resident.values()) {
+                if (actor.ordinal() / 2 == w.phase) plan(actor);
+            }
+        } else if (w.day == 1 && w.phase == 0 && w.helpDay == 0) {
+            invite();
         }
         if (w.phase == 2) {
             if (w.loan == Loan.OPEN && w.day >= w.due) {
@@ -228,7 +256,11 @@ final class WorldEngine {
         }
         w.phase = (w.phase + 1) % 3;
         w.moved = false;
-        people.forEach((r, p) -> p.place = r.places.get(w.phase));
+        w.shift = Shift.NONE;
+        people.forEach((r, p) -> {
+            p.place = r.places.get(w.phase);
+            p.activity = "在" + p.place + "按日程活动";
+        });
     }
 
     private void plan(Resident r) {
@@ -267,7 +299,7 @@ final class WorldEngine {
         }
     }
 
-    private void invite() {
+    void invite() {
         w.promise = Promise.OFFERED;
         w.helpDay = w.day + 1;
         w.note("短信 · 林澜：“明天午后能替我看一会儿店吗？” 输入「接约」回应，会与打工冲突。");

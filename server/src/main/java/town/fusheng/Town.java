@@ -4,6 +4,7 @@ import org.springframework.boot.*;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 
 import java.io.*;
+import org.jline.terminal.TerminalBuilder;
 import java.net.URI;
 import java.nio.channels.FileChannel;
 import java.nio.charset.StandardCharsets;
@@ -41,8 +42,13 @@ public class Town implements ApplicationRunner {
             store.save(w);
             System.out.println("存档 " + file);
             System.out.println(cloud == null ? "演练模式 · 规则驱动，不联网" : "云端模式 · 居民将通过 DeepSeek 作出选择");
-            new Console(new InputStreamReader(System.in, StandardCharsets.UTF_8),
-                    new OutputStreamWriter(System.out, StandardCharsets.UTF_8), store, engine).run();
+            boolean realTime = !args.containsOption("turn-based");
+            try (var tty = realTime && System.console() != null && !"dumb".equals(System.getenv("TERM"))
+                    ? TerminalBuilder.builder().system(true).encoding(StandardCharsets.UTF_8).build() : null) {
+                new Console(new InputStreamReader(System.in, StandardCharsets.UTF_8),
+                        new OutputStreamWriter(System.out, StandardCharsets.UTF_8), store, engine,
+                        realTime ? new GameClock(System::nanoTime) : null, tty).run();
+            }
         }
     }
 

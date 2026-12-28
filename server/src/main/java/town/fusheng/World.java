@@ -5,20 +5,28 @@ import java.util.*;
 import static town.fusheng.Resident.*;
 
 final class World {
+    enum Shift { NONE, ASKED, OFFERED, DECLINED, PAID }
     enum Loan { NONE, OPEN, OVERDUE, PAID, PAID_LATE }
     enum Promise { NONE, OFFERED, ACCEPTED, KEPT, MISSED, CANCELLED, EXPIRED }
-    record Memory(String id, int day, String text, boolean shareable) {}
+    record Memory(String id, int day, String text, boolean shareable, Boolean publicEvent) {
+        // Old saves lack this flag. Keep their memories private by default.
+        Memory { publicEvent = Boolean.TRUE.equals(publicEvent); }
+        Memory(String id, int day, String text, boolean shareable) { this(id,day,text,shareable,false); }
+    }
     record Entry(int day, String phase, String reason, int deltaFen, int balanceFen) {}
 
     static class Person {
         public int trust, cashFen, lastTalk;
         public String place;
+        public String activity = "按日程活动";
         public Set<Integer> positiveDays = new TreeSet<>();
         public List<Memory> memories = new ArrayList<>();
         public Set<String> heard = new HashSet<>();
     }
 
     public int format = 1, day = 1, phase, cashFen = 4000, aidMeals, due, asked, eventId, calls;
+    public int pulse;
+    public Shift shift = Shift.NONE;
     public long seed = 42;
     public boolean offer, moved, dinner, ended, rentPaid;
     public String place = "公寓";
