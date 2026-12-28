@@ -54,16 +54,14 @@ java -jar target/town.jar
 
 ## 可选云端模式
 
-默认只用本地**规则**，没有本地大模型。玩家主动传入 --online 且设置以下两个环境变量，才会把输入、角色和相关的游戏记忆发给 DeepSeek。请使用虚构信息。请求按供应商价格收费。这里用 Bash 隐藏密钥输入，避免写进历史或仓库。在仓库根目录执行。
+在项目根目录创建或编辑 `.env`，与 `play.sh` 放在一起。把密钥粘贴到第二行等号后，不加引号、空格或行尾注释。不要把真实密钥写入受版本控制的 `.env.example`。
 
-```bash
-export AI_PROVIDER=deepseek
-read -rsp 'DeepSeek API Key: ' DEEPSEEK_API_KEY
-echo
-export DEEPSEEK_API_KEY
-./play.sh --online
-unset DEEPSEEK_API_KEY
+```dotenv
+AI_PROVIDER=deepseek
+DEEPSEEK_API_KEY=
 ```
+
+保存后在根目录运行 `./play.sh --online`。脚本只在云端模式读取这个文件，已有的环境变量优先。直接运行 JAR 时仍需自行注入环境变量。普通 `./play.sh` 使用离线规则。云端模式会把玩家发言、角色和相关游戏记忆发给 DeepSeek，按供应商价格收费，请使用虚构信息。
 
 模型固定 deepseek-flash。默认每游戏日最多尝试 10 次。每次调用前按输入上限 1600、输出上限 256 和每百万 2/8 元预留 0.005248 元。当前版本保守保留整笔预留，包括失败请求，按上海自然日计入同一存档目录的 budget.json。AI_DAILY_BUDGET_CNY 默认 2 元，跨存档目录、价格变化和实际服务商账单不受这个应用内估算保证。改价前应重新核对定价。无需联网的测试使用本地 HTTP 假服务。
 

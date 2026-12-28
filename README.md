@@ -129,7 +129,7 @@
 
 **接入步骤**
 
-1. 复制 [.env.example](.env.example) 到本机私有配置，由 IDE 或进程管理器注入。默认 stub 不联网。启用真实模型时设置 AI_PROVIDER=deepseek、DEEPSEEK_API_KEY 和 AI_MODEL。未设置密钥则拒绝启用云端，界面提示切回演练模式。
+1. 复制 [.env.example](.env.example) 为仓库根目录的 `.env`，填好配置后运行 `./play.sh --online`。默认 stub 不联网。启用真实模型时设置 AI_PROVIDER=deepseek、DEEPSEEK_API_KEY 和 AI_MODEL。未设置密钥则拒绝启用云端，界面提示切回演练模式。
 2. 仅服务端将 DEEPSEEK_API_KEY 映射到 spring.ai.deepseek.api-key。向 `POST https://api.deepseek.com/chat/completions` 发送 Bearer 认证和 application/json。固定服务地址，不接受玩家自定义 URL。
 3. 先用模拟 HTTP 服务核对出站 JSON，再手动启用一次真实调用。关闭思考、限制输出并在提示中明确要求 JSON。示例为第 4 天，玩家仍有一笔未还借款。
 
