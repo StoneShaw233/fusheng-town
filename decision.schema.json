@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Fusheng Town v0.1 · 居民决策",
+  "description": "服务端另外检查 actionId 是否属于本次提供的候选集。身份、金额、时钟和目标都由服务端确定。",
+  "type": "object",
+  "required": ["actionId", "line", "evidence"],
+  "additionalProperties": false,
+  "properties": {
+    "actionId": {"type": "string", "pattern": "^a[1-9][0-9]{0,2}$"},
+    "line": {"type": "string", "maxLength": 80},
+    "evidence": {
+      "type": "array",
+      "maxItems": 3,
+      "uniqueItems": true,
+      "items": {"type": "string", "pattern": "^e[1-9][0-9]*$"}
+    }
+  }
+}
